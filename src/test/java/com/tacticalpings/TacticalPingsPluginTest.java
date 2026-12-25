@@ -4,6 +4,7 @@ package com.tacticalpings;
 import com.google.inject.AbstractModule;
 import com.google.inject.Guice;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.function.Consumer;
 import net.runelite.api.Client;
@@ -11,10 +12,12 @@ import net.runelite.api.GameState;
 import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.Tile;
+import net.runelite.api.WorldType;
 import net.runelite.api.WorldView;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.MenuEntryAdded;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.party.PartyMember;
 import net.runelite.client.party.PartyService;
@@ -56,6 +59,7 @@ public class TacticalPingsPluginTest
 		when(client.getTopLevelWorldView()).thenReturn(view);
 		when(client.getWorldView(WorldView.TOPLEVEL)).thenReturn(view);
 		when(client.getWorld()).thenReturn(301);
+		when(client.getWorldType()).thenReturn(EnumSet.noneOf(WorldType.class));
 		when(view.getId()).thenReturn(WorldView.TOPLEVEL);
 		when(view.isTopLevel()).thenReturn(true);
 		when(view.getBaseX()).thenReturn(3200);
@@ -214,6 +218,53 @@ public class TacticalPingsPluginTest
 		TacticalPingMessage message = new TacticalPingMessage(PingType.GO, world, point, instance, template, System.currentTimeMillis());
 		message.setMemberId(7);
 		return message;
+	}
+
+	@Test
+	public void wildernessBlocksPlayerPings()
+	{
+		when(client.getVarbitValue(VarbitID.INSIDE_WILDERNESS)).thenReturn(1);
+		assertPlayerPingsBlocked();
+	}
+
+	@Test
+	public void pvpWorldBlocksPlayerPings()
+	{
+		when(client.getWorldType()).thenReturn(EnumSet.of(WorldType.PVP));
+		assertPlayerPingsBlocked();
+	}
+
+	private void assertPlayerPingsBlocked()
+	{
+		PingTarget player = new PingTarget(PingTarget.Kind.PLAYER, 0, 42, "alice");
+		PingOutline outline = new PingOutline(player, view, null, null, null, null);
+		when(targets.present(outline, TILE)).thenReturn(true);
+		plugin.sendSelection(new PingSelection(TILE, outline), PingSlot.ONE);
+		TacticalPingMessage incoming = message(301, TILE, false, TILE);
+		incoming.setTarget(player);
+		plugin.onTacticalPingMessage(incoming);
+		verify(targets, never()).resolve(any(), any());
+		verify(party, never()).send(any());
+		verify(audio, never()).play(any());
+		assertTrue(plugin.getActive().isEmpty());
+
+		plugin.sendPing(TILE, PingSlot.ONE);
+		plugin.onClientTick(null);
+		assertEquals(1, plugin.getActive().size());
+		verify(party).send(any());
+	}
+
+	@Test
+	public void enteringWildernessRemovesActivePlayerPing()
+	{
+		PingTarget player = new PingTarget(PingTarget.Kind.PLAYER, 0, 42, "alice");
+		PingOutline outline = new PingOutline(player, view, null, null, null, null);
+		when(targets.present(outline, TILE)).thenReturn(true);
+		plugin.sendSelection(new PingSelection(TILE, outline), PingSlot.ONE);
+		assertEquals(outline, plugin.getActive().get(0).getOutline());
+		when(client.getVarbitValue(VarbitID.INSIDE_WILDERNESS)).thenReturn(1);
+		plugin.onClientTick(null);
+		assertTrue(plugin.getActive().isEmpty());
 	}
 
 	@Test

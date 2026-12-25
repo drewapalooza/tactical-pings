@@ -17,6 +17,7 @@ import net.runelite.api.GameState;
 import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.Tile;
+import net.runelite.api.WorldType;
 import net.runelite.api.WorldView;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
@@ -25,6 +26,7 @@ import net.runelite.api.events.FocusChanged;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.MenuEntryAdded;
 import net.runelite.api.events.MenuOpened;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
@@ -165,6 +167,10 @@ public class TacticalPingsPlugin extends Plugin
 	public void onClientTick(ClientTick event)
 	{
 		store.prune(System.nanoTime());
+		if (!store.getActive().isEmpty() && playerPingsDisabled())
+		{
+			store.getActive().removeIf(ping -> isPlayer(ping.getOutline()));
+		}
 		net.runelite.api.Point mouse = client.getMouseCanvasPosition();
 		input.updateHoverSelection(resolver.resolveSelection(mouse), mouse);
 	}
@@ -303,9 +309,24 @@ public class TacticalPingsPlugin extends Plugin
 		sendSelection(new PingSelection(point, null), slot);
 	}
 
+	private boolean playerPingsDisabled()
+	{
+		return client.getVarbitValue(VarbitID.INSIDE_WILDERNESS) != 0
+			|| WorldType.isPvpWorld(client.getWorldType());
+	}
+
+	private static boolean isPlayer(PingOutline outline)
+	{
+		return outline != null && outline.getTarget().getKind() == PingTarget.Kind.PLAYER;
+	}
+
 	void sendSelection(PingSelection selection, PingSlot slot)
 	{
 		WorldPoint point = selection.getPoint();
+		if (isPlayer(selection.getOutline()) && playerPingsDisabled())
+		{
+			return;
+		}
 		if (!running || slot == null || slot.ordinal() >= PingWheelLayout.count(config.pingCount()) || !canShow(point))
 		{
 			return;
@@ -359,6 +380,11 @@ public class TacticalPingsPlugin extends Plugin
 			{
 				return;
 			}
+			PingTarget target = message.getTarget();
+			if (target != null && target.getKind() == PingTarget.Kind.PLAYER && playerPingsDisabled())
+			{
+				return;
+			}
 			PartyMember sender = party.getMemberById(message.getMemberId());
 			if (sender == null)
 			{
@@ -376,7 +402,7 @@ public class TacticalPingsPlugin extends Plugin
 				return;
 			}
 			PingStyle style = config.sharedDesigns() ? message.getStyle() : PingStyle.fromConfig(config, message.getSlot());
-			accept(message, message.getMemberId(), targets.resolve(message.getTarget(), message.getPoint()), style,
+			accept(message, message.getMemberId(), targets.resolve(target, message.getPoint()), style,
 				sender.getDisplayName());
 		});
 	}

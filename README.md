@@ -3,7 +3,7 @@
 
 Manual, temporary team pings for RuneLite: choose **1–8 wheel slots**, each with a color picker, a symbol and sound from the bundled libraries, and your own text. Pings highlight the clicked tile with a circular ripple that expands, returns and fades.
 
-Click an NPC, player, world object or visible dropped item when pinging and its model border pulses in the ping color, then fades with the ripple. The selected entity is fixed at mouse-down; dragging over something else does not change it. Moving actors keep their outline for that ping's configured lifetime. Despawns, replacement entities and scene changes clear the outline. Ground items must be among the models already rendered in the item pile; hidden/unrendered drops are not revealed. Inventory widgets remain normal inventory clicks.
+Click an NPC, player, world object or visible dropped item when pinging and its model border pulses in the ping color, then fades with the ripple. Player pings are disabled in the Wilderness and on PvP worlds, including incoming party pings. The selected entity is fixed at mouse-down; dragging over something else does not change it. Moving actors keep their outline for that ping's configured lifetime. Despawns, replacement entities and scene changes clear the outline. Ground items must be among the models already rendered in the item pile; hidden/unrendered drops are not revealed. Inventory widgets remain normal inventory clicks.
 
 ![The actual Java renderer and ping wheel](docs/renderer.png)
 
